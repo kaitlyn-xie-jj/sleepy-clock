@@ -1,4 +1,10 @@
-let hour24 = localStorage.getItem('sleepyClock24') !== 'false';
+// The clock still works when browser privacy settings block storage.
+let hour24 = true;
+try {
+  hour24 = localStorage.getItem('sleepyClock24') !== 'false';
+} catch {
+  // Keep the default for this tab.
+}
 let wakeUntil = 0;
 const $ = (id) => document.getElementById(id);
 
@@ -16,7 +22,7 @@ function render() {
   const sleeping = hour >= 23 || hour < 7;
   const evening = hour >= 18 && hour < 23;
   document.body.className = sleeping ? '' : evening ? 'evening' : 'day';
-  $('sky').className = sleeping && Date.now() > wakeUntil
+  $('sky').className = sleeping && now.getTime() >= wakeUntil
     ? 'sleeping' : !sleeping && hour >= 7 && hour < 18 ? 'happy' : '';
   $('message').textContent = sleeping ? 'Past bedtime... one more tab? 💤'
     : hour < 12 ? 'Good morning, sunshine! ☀️'
@@ -26,13 +32,17 @@ function render() {
 
 $('mode').addEventListener('click', () => {
   hour24 = !hour24;
-  localStorage.setItem('sleepyClock24', String(hour24));
+  try {
+    localStorage.setItem('sleepyClock24', String(hour24));
+  } catch {
+    // The preference remains available for the lifetime of this tab.
+  }
   render();
 });
 
 $('face').addEventListener('click', () => {
   wakeUntil = Date.now() + 3000;
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && typeof $('face').animate === 'function') {
     $('face').animate([
       { transform: 'rotate(-8deg)' },
       { transform: 'rotate(8deg)' },
