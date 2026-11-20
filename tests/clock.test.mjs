@@ -7,7 +7,7 @@ const script = readFileSync(new URL('../clock.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../newtab.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
 
-function mount({ hour = 12, minute = 0, savedPreference = null, reduceMotion = false } = {}) {
+function mount({ hour = 12, minute = 0, savedPreference = null, reduceMotion = false, blockedStorage = false } = {}) {
   let currentTime = new Date(2026, 10, 8, hour, minute).getTime();
   const storage = new Map(savedPreference === null ? [] : [['sleepyClock24', savedPreference]]);
   const nodes = new Map();
@@ -28,8 +28,8 @@ function mount({ hour = 12, minute = 0, savedPreference = null, reduceMotion = f
   const context = vm.createContext({
     Date: FakeDate,
     localStorage: {
-      getItem: (key) => storage.get(key) ?? null,
-      setItem: (key, value) => storage.set(key, value)
+      getItem: (key) => { if (blockedStorage) throw new Error('Storage blocked'); return storage.get(key) ?? null; },
+      setItem: (key, value) => { if (blockedStorage) throw new Error('Storage blocked'); storage.set(key, value); }
     },
     document: {
       body: { className: '' },
@@ -83,7 +83,7 @@ test('clicking the face wakes it temporarily, then it goes back to sleep', () =>
   clock.get('face').click();
   assert.equal(clock.get('sky').className, '');
   assert.equal(clock.animations, 1);
-  clock.tick(23, 45, 3001);
+  clock.tick(23, 45, 3000);
   assert.equal(clock.get('sky').className, 'sleeping');
 });
 
@@ -98,4 +98,14 @@ test('the wake control is a native keyboard-operable button with visible focus',
   assert.match(html, /<button\s+class="face"\s+id="face"\s+type="button"\s+aria-label="Wake up the sleepy clock">/);
   assert.match(css, /\.face:focus-visible\s*\{/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
+});
+
+test('the clock and format toggle still work when storage is blocked', () => {
+  const clock = mount({ hour: 13, minute: 9, blockedStorage: true });
+  assert.equal(clock.get('time').textContent, '13:09');
+  clock.get('mode').click();
+  assert.equal(clock.get('time').textContent, '01:09 PM');
+  clock.tick(14, 10);
+  assert.equal(clock.get('time').textContent, '02:10 PM');
+  assert.equal(clock.storage.size, 0);
 });
